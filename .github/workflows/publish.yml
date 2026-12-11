@@ -1,0 +1,34 @@
+# GoCash.mn APK-г GitHub Releases дээр нийтэлнэ (үнэгүй, хязгааргүй татах).
+# Supabase дээрх version.json шинэчлэгдмэгц APK-г хуулж шинэ release үүсгэнэ.
+name: Publish APK
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BASE: https://ibxvtdxeitgubrccxbum.supabase.co/storage/v1/object/public/apk
+    steps:
+      - name: Read version
+        run: |
+          curl -sSfL -o version.json "$BASE/version.json?t=$(date +%s)"
+          cat version.json
+          echo "V=$(python3 -c "import json;print(json.load(open('version.json'))['name'])")" >> "$GITHUB_ENV"
+
+      - name: Publish if new
+        run: |
+          if gh release view "v$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$V already published"; exit 0
+          fi
+          curl -sSfL -o gocash.apk "$BASE/gocash.apk?v=$V"
+          ls -la gocash.apk
+          gh release create "v$V" gocash.apk -R "$GITHUB_REPOSITORY" \
+            --title "GoCash.mn $V" --notes "GoCash.mn $V" --latest
